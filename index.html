@@ -62,7 +62,15 @@
 </div>
 
 <script>
-  document.getElementById('popup').classList.add('show');
+  fetch('info.json?t=' + Date.now())
+    .then(r => r.json())
+    .then(d => {
+      if (d.tampil) {
+        document.getElementById('isiPesan').textContent = d.pesan;
+        document.getElementById('popup').classList.add('show');
+      }
+    })
+    .catch(() => {});
   function tutup() { document.getElementById('popup').classList.remove('show'); }
 </script>
 </body>
