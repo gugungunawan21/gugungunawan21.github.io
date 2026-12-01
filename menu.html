@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu Utama</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: Roboto, Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+  }
+
+  /* Bar atas berwarna hijau */
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: #15803d;
+    color: #fff;
+  }
+  .bar b { font-size: 1.05rem; }
+  .keluar {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #facc15;
+    color: #1e293b;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .isi { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+  /* Banner sambutan */
+  .banner {
+    padding: 24px;
+    border-radius: 20px;
+    color: #fff;
+    background: linear-gradient(135deg, #15803d, #16a34a);
+    border-bottom: 6px solid #facc15;
+  }
+  .banner small { opacity: 0.9; }
+  .banner h2 { margin-top: 6px; font-size: 1.4rem; }
+
+  /* Kartu agenda hari ini */
+  .agenda {
+    margin-top: 16px;
+    padding: 18px;
+    border-radius: 16px;
+    background: #fff;
+    border-left: 6px solid #facc15;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  .agenda h3 { margin-bottom: 8px; color: #15803d; }
+
+  /* Susunan tombol menu: 2 kolom di HP, 3 kolom di layar lebar */
+  .menu {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-top: 20px;
+  }
+  @media (min-width: 700px) { .menu { grid-template-columns: repeat(3, 1fr); } }
+
+  .tombol-menu {
+    padding: 22px 12px;
+    border: none;
+    border-radius: 16px;
+    background: #fff;
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: #1e293b;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .tombol-menu:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 18px rgba(21, 128, 61, 0.25);
+  }
+  .tombol-menu span { display: block; font-size: 2rem; margin-bottom: 8px; }
+</style>
+</head>
+
+<body>
+
+<!-- Bar atas -->
+<div class="bar">
+  <b>🏦 Komida Astanajapura 046</b>
+  <button class="keluar" onclick="keluar()">Keluar</button>
+</div>
+
+<div class="isi">
+
+  <!-- Banner: tanggal dan sapaan -->
+  <div class="banner">
+    <small id="tanggal"></small>
+    <h2 id="sapaan"></h2>
+  </div>
+
+  <!-- Agenda hari ini (nanti diisi dari tab jadwal di Sheets) -->
+  <div class="agenda">
+    <h3>📅 Agenda Hari Ini</h3>
+    <p>Belum terhubung ke jadwal. Kita buat di langkah berikutnya.</p>
+  </div>
+
+  <!-- Tombol-tombol menu -->
+  <div class="menu" id="daftarMenu"></div>
+
+</div>
+
+<script>
+  // Ambil data petugas yang tersimpan saat login
+  var petugas = null;
+  try { petugas = JSON.parse(sessionStorage.getItem('petugas')); } catch (e) {}
+
+  // Kalau belum login, kembali ke halaman login
+  if (!petugas) { location.href = 'login.html'; }
+
+  // Tampilkan tanggal hari ini dalam bahasa Indonesia
+  var hari = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  var bulan = ['Januari','Februari','Maret','April','Mei','Juni','Juli',
+               'Agustus','September','Oktober','November','Desember'];
+  var sekarang = new Date();
+  document.getElementById('tanggal').textContent =
+    hari[sekarang.getDay()] + ', ' + sekarang.getDate() + ' ' +
+    bulan[sekarang.getMonth()] + ' ' + sekarang.getFullYear();
+
+  // Sapaan dengan nama dan jabatan
+  if (petugas) {
+    document.getElementById('sapaan').textContent =
+      'Halo, ' + petugas.nama + ' (' + petugas.jabatan + ')';
+  }
+
+  // Daftar menu. Menu "khusus" hanya tampil untuk Kepala Cabang.
+  var menu = [
+    { ikon: '📅', nama: 'Jadwal Harian' },
+    { ikon: '📝', nama: 'Input Laporan Harian' },
+    { ikon: '🎯', nama: 'Target Bulanan' },
+    { ikon: '📊', nama: 'Rekap Harian' },
+    { ikon: '📈', nama: 'Rekap Mingguan' },
+    { ikon: '🗓️', nama: 'Rekap Bulanan' },
+    { ikon: '⚙️', nama: 'Pengaturan', khusus: true }
+  ];
+
+  var kepala = petugas && petugas.jabatan === 'Kepala Cabang';
+  var wadah = document.getElementById('daftarMenu');
+
+  menu.forEach(function (m) {
+    if (m.khusus && !kepala) return; // sembunyikan untuk petugas biasa
+    var tombol = document.createElement('button');
+    tombol.className = 'tombol-menu';
+    tombol.innerHTML = '<span>' + m.ikon + '</span>' + m.nama;
+    tombol.onclick = function () { alert(m.nama + ' segera hadir.'); };
+    wadah.appendChild(tombol);
+  });
+
+  // Tombol Keluar: hapus data login lalu kembali ke halaman login
+  function keluar() {
+    sessionStorage.removeItem('petugas');
+    location.href = 'login.html';
+  }
+</script>
+
+</body>
+</html>
