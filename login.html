@@ -106,7 +106,7 @@
       tombol.disabled = false;
       if (d.ok) {
         // Simpan nama dan jabatan, lalu pindah ke halaman menu
-        sessionStorage.setItem('petugas', JSON.stringify({ nama: d.nama, jabatan: d.jabatan }));
+               sessionStorage.setItem('petugas', JSON.stringify({ nama: d.nama, jabatan: d.jabatan, username: u, password: p }));
         tampil('Berhasil! Membuka menu...', 'sukses');
         location.href = 'menu.html';
       } else {
