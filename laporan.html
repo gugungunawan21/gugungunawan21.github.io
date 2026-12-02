@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan Harian</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body { font-family: Roboto, Arial, sans-serif; background: #f1f5f9; color: #1e293b; }
+
+  /* Bar atas hijau */
+  .bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; background: #15803d; color: #fff;
+  }
+  .bar b { font-size: 1.05rem; }
+  .kembali {
+    padding: 8px 16px; border: none; border-radius: 10px;
+    background: #facc15; color: #1e293b; font-weight: bold; cursor: pointer;
+  }
+
+  .isi { max-width: 800px; margin: 0 auto; padding: 20px; }
+
+  .kotak {
+    background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 20px;
+    border-left: 6px solid #facc15; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .kotak h3 { color: #15803d; margin-bottom: 12px; }
+
+  label { display: block; margin-top: 12px; font-size: 0.9rem; font-weight: bold; }
+  input, select, textarea {
+    width: 100%; padding: 12px; margin-top: 6px; border-radius: 10px;
+    border: 1px solid #cbd5e1; font-size: 1rem; font-family: inherit; background: #fff;
+  }
+  textarea { min-height: 80px; resize: vertical; }
+
+  .baris { display: flex; gap: 12px; }
+  .baris > div { flex: 1; }
+
+  .tombol {
+    padding: 12px 20px; border: none; border-radius: 12px; cursor: pointer;
+    font-size: 1rem; font-weight: bold; color: #fff; background: #15803d;
+  }
+  .tombol.abu { background: #94a3b8; }
+  .tombol.merah { background: #dc2626; }
+  .tombol.kecil { padding: 8px 14px; font-size: 0.85rem; }
+  .aksi { margin-top: 16px; display: flex; gap: 10px; }
+
+  #pesan { margin-top: 12px; min-height: 20px; font-size: 0.95rem; }
+  .gagal { color: #dc2626; }
+  .sukses { color: #15803d; }
+
+  /* Kartu satu laporan */
+  .laporan {
+    padding: 14px; border-radius: 12px; margin-top: 12px;
+    background: #f8fafc; border: 1px solid #e2e8f0;
+  }
+  .laporan .judul { font-weight: bold; color: #15803d; }
+  .laporan .info { margin-top: 4px; font-size: 0.9rem; line-height: 1.5; }
+  .laporan .aksi { margin-top: 10px; }
+</style>
+</head>
+
+<body>
+
+<div class="bar">
+  <b>📝 Laporan Harian</b>
+  <button class="kembali" onclick="location.href='menu.html'">← Menu</button>
+</div>
+
+<div class="isi">
+
+  <!-- Form input / ubah laporan -->
+  <div class="kotak">
+    <h3 id="judulForm">Tambah Laporan</h3>
+
+    <label>Tanggal</label>
+    <input type="date" id="tanggal">
+
+    <div class="baris">
+      <div>
+        <label>Center</label>
+        <input id="center" placeholder="Contoh: 211">
+      </div>
+      <div>
+        <label>Jumlah Anggota</label>
+        <input id="jumlah" type="number" min="0" placeholder="0">
+      </div>
+    </div>
+
+    <label>Kegiatan</label>
+    <select id="kegiatan">
+      <option value="">-- Pilih kegiatan --</option>
+      <option>PU</option>
+      <option>UPK Reguler</option>
+      <option>UPK Non Reguler</option>
+      <option>Capres PMB</option>
+      <option>Pencairan PMB</option>
+      <option>Capres RR</option>
+      <option>Pencairan RR Tahap 1</option>
+      <option>Pencairan RR Tahap 2</option>
+      <option>Pencairan SNT Tahap 2</option>
+      <option>Santunan AGT Meninggal</option>
+      <option>Santunan Suami AGT Meninggal</option>
+    </select>
+
+    <label>Keterangan</label>
+    <textarea id="keterangan" placeholder="Catatan (jangan isi nominal atau data pribadi anggota)"></textarea>
+
+    <div class="aksi">
+      <button class="tombol" id="tombolSimpan" onclick="simpan()">Simpan</button>
+      <button class="tombol abu" id="tombolBatal" onclick="batal()" style="display:none">Batal ubah</button>
+    </div>
+    <div id="pesan"></div>
+  </div>
+
+  <!-- Daftar laporan -->
+  <div class="kotak">
+    <h3 id="judulDaftar">Daftar Laporan</h3>
+    <div id="daftar">Memuat...</div>
+  </div>
+
+</div>
+
+<script>
+  // Alamat Apps Script (penghubung ke Google Sheets)
+  var API = 'https://script.google.com/macros/s/AKfycbwg_q3-N_3aNXD0c7QcbD2BfLd1mumKKmdKF8duPUq2QXlcEk7tlVef2pAmSSqJZ2RZwg/exec';
+
+  // Ambil data login. Kalau belum login, kembali ke halaman login.
+  var petugas = null;
+  try { petugas = JSON.parse(sessionStorage.getItem('petugas')); } catch (e) {}
+  if (!petugas || !petugas.username) { location.href = 'login.html'; }
+
+  var daftarLaporan = [];   // semua laporan yang dimuat
+  var idDiubah = '';        // ID laporan yang sedang diubah (kosong = tambah baru)
+
+  // Fungsi umum untuk memanggil Apps Script
+  function panggil(aksi, tambahan) {
+    var isi = { aksi: aksi, username: petugas.username, password: petugas.password };
+    for (var k in tambahan) { isi[k] = tambahan[k]; }
+    return fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(isi)
+    }).then(function (j) { return j.json(); });
+  }
+
+  function tampil(teks, kelas) {
+    var p = document.getElementById('pesan');
+    p.textContent = teks;
+    p.className = kelas;
+  }
+
+  // Tanggal hari ini dalam format yyyy-mm-dd
+  function hariIni() {
+    var s = new Date();
+    var bln = ('0' + (s.getMonth() + 1)).slice(-2);
+    var tgl = ('0' + s.getDate()).slice(-2);
+    return s.getFullYear() + '-' + bln + '-' + tgl;
+  }
+
+  // Ubah yyyy-mm-dd menjadi dd/mm/yyyy untuk ditampilkan
+  function formatTanggal(t) {
+    var b = String(t).split('-');
+    return b.length === 3 ? b[2] + '/' + b[1] + '/' + b[0] : t;
+  }
+
+  // Kosongkan form
+  function kosongkanForm() {
+    idDiubah = '';
+    document.getElementById('tanggal').value = hariIni();
+    document.getElementById('center').value = '';
+    document.getElementById('jumlah').value = '';
+    document.getElementById('kegiatan').value = '';
+    document.getElementById('keterangan').value = '';
+    document.getElementById('judulForm').textContent = 'Tambah Laporan';
+    document.getElementById('tombolBatal').style.display = 'none';
+  }
+
+  // Memuat daftar laporan dari Sheets
+  function muat() {
+    panggil('laporanDaftar', {}).then(function (d) {
+      if (!d.ok) {
+        if (d.pesan && d.pesan.indexOf('password') > -1) { location.href = 'login.html'; return; }
+        document.getElementById('daftar').textContent = d.pesan || 'Gagal memuat.';
+        return;
+      }
+      daftarLaporan = d.data;
+      gambarDaftar();
+    }).catch(function () {
+      document.getElementById('daftar').textContent = 'Gagal terhubung. Coba muat ulang.';
+    });
+  }
+
+  // Menampilkan daftar laporan di layar
+  function gambarDaftar() {
+    var wadah = document.getElementById('daftar');
+    wadah.textContent = '';
+    if (daftarLaporan.length === 0) { wadah.textContent = 'Belum ada laporan.'; return; }
+
+    daftarLaporan.forEach(function (l) {
+      var kartu = document.createElement('div');
+      kartu.className = 'laporan';
+
+      var judul = document.createElement('div');
+      judul.className = 'judul';
+      judul.textContent = formatTanggal(l['Tanggal']) + ' | ' + l['Kegiatan'];
+
+      var info = document.createElement('div');
+      info.className = 'info';
+      info.textContent = 'Center ' + l['Center'] + ' | ' + l['Jumlah Anggota'] +
+        ' anggota | Petugas: ' + l['Petugas'] +
+        (l['Keterangan'] ? '\n' + l['Keterangan'] : '');
+      info.style.whiteSpace = 'pre-line';
+
+      var aksi = document.createElement('div');
+      aksi.className = 'aksi';
+
+      var ubah = document.createElement('button');
+      ubah.className = 'tombol kecil';
+      ubah.textContent = 'Ubah';
+      ubah.onclick = function () { mulaiUbah(l['ID']); };
+
+      var hapusTombol = document.createElement('button');
+      hapusTombol.className = 'tombol kecil merah';
+      hapusTombol.textContent = 'Hapus';
+      hapusTombol.onclick = function () { hapus(l['ID']); };
+
+      aksi.appendChild(ubah);
+      aksi.appendChild(hapusTombol);
+      kartu.appendChild(judul);
+      kartu.appendChild(info);
+      kartu.appendChild(aksi);
+      wadah.appendChild(kartu);
+    });
+  }
+
+  // Isi form dengan laporan yang mau diubah
+  function mulaiUbah(id) {
+    var l = daftarLaporan.filter(function (x) { return x['ID'] === id; })[0];
+    if (!l) return;
+    idDiubah = id;
+    document.getElementById('tanggal').value = l['Tanggal'];
+    document.getElementById('center').value = l['Center'];
+    document.getElementById('jumlah').value = l['Jumlah Anggota'];
+    document.getElementById('kegiatan').value = l['Kegiatan'];
+    document.getElementById('keterangan').value = l['Keterangan'];
+    document.getElementById('judulForm').textContent = 'Ubah Laporan';
+    document.getElementById('tombolBatal').style.display = '';
+    tampil('', '');
+    window.scrollTo(0, 0);
+  }
+
+  function batal() { kosongkanForm(); tampil('', ''); }
+
+  // Simpan laporan baru atau hasil ubahan
+  function simpan() {
+    var data = {
+      ID: idDiubah,
+      Tanggal: document.getElementById('tanggal').value,
+      Center: document.getElementById('center').value.trim(),
+      Kegiatan: document.getElementById('kegiatan').value,
+      'Jumlah Anggota': Number(document.getElementById('jumlah').value || 0),
+      Keterangan: document.getElementById('keterangan').value.trim()
+    };
+
+    if (!data.Tanggal || !data.Center || !data.Kegiatan) {
+      tampil('Tanggal, center, dan kegiatan wajib diisi.', 'gagal');
+      return;
+    }
+
+    var tombol = document.getElementById('tombolSimpan');
+    tombol.disabled = true;
+    tampil('Menyimpan...', '');
+
+    panggil('laporanSimpan', { data: data }).then(function (d) {
+      tombol.disabled = false;
+      if (d.ok) {
+        tampil('Laporan tersimpan.', 'sukses');
+        kosongkanForm();
+        muat();
+      } else {
+        tampil(d.pesan, 'gagal');
+      }
+    }).catch(function () {
+      tombol.disabled = false;
+      tampil('Gagal terhubung. Coba lagi.', 'gagal');
+    });
+  }
+
+  // Hapus laporan (dengan konfirmasi)
+  function hapus(id) {
+    if (!confirm('Hapus laporan ini?')) return;
+    panggil('laporanHapus', { id: id }).then(function (d) {
+      if (d.ok) { muat(); } else { alert(d.pesan); }
+    }).catch(function () { alert('Gagal terhubung. Coba lagi.'); });
+  }
+
+  // Saat halaman dibuka
+  if (petugas) {
+    document.getElementById('judulDaftar').textContent =
+      petugas.jabatan === 'Kepala Cabang' ? 'Semua Laporan' : 'Laporan Saya';
+    kosongkanForm();
+    muat();
+  }
+</script>
+
+</body>
+</html>
