@@ -140,7 +140,7 @@
   // Daftar menu. Menu "khusus" hanya tampil untuk Kepala Cabang.
   var menu = [
     { ikon: '📅', nama: 'Jadwal Harian' },
-    { ikon: '📝', nama: 'Input Laporan Harian' },
+    { ikon: '📝', nama: 'Input Laporan Harian', link: 'laporan.html' },
     { ikon: '🎯', nama: 'Target Bulanan' },
     { ikon: '📊', nama: 'Rekap Harian' },
     { ikon: '📈', nama: 'Rekap Mingguan' },
@@ -156,7 +156,10 @@
     var tombol = document.createElement('button');
     tombol.className = 'tombol-menu';
     tombol.innerHTML = '<span>' + m.ikon + '</span>' + m.nama;
-    tombol.onclick = function () { alert(m.nama + ' segera hadir.'); };
+    tombol.onclick = function () {
+      if (m.link) { location.href = m.link; }
+      else { alert(m.nama + ' segera hadir.'); }
+    };
     wadah.appendChild(tombol);
   });
 
